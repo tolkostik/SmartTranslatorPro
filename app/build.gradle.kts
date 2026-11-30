@@ -25,6 +25,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // Μόνο ARM (όλα τα πραγματικά κινητά): μικρότερο APK
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         applicationId = "com.smarttranslator.pro"
         minSdk = 26
         targetSdk = 35

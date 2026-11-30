@@ -34,7 +34,7 @@ class SpeechInput(private val context: Context) {
      * Ξεκινά ακρόαση στη γλώσσα [lang]. Πρέπει να συλλέγεται στο main thread.
      * Η ροή κλείνει μετά από Final ή Error. Η ακύρωση της ροής σταματά την ακρόαση.
      */
-    fun listen(lang: String, preferOffline: Boolean): Flow<SpeechEvent> = callbackFlow {
+    fun listen(lang: String, preferOffline: Boolean, longForm: Boolean = false): Flow<SpeechEvent> = callbackFlow {
         val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { trySend(SpeechEvent.Ready) }
@@ -67,6 +67,12 @@ class SpeechInput(private val context: Context) {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
             if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            if (longForm) {
+                // Υπόδειξη για μακροσκελή ομιλία (διάλεξη): κλείσιμο φράσης μετά από παύση ~1,5 s
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10_000L)
+            }
         }
         recognizer.startListening(intent)
         awaitClose {

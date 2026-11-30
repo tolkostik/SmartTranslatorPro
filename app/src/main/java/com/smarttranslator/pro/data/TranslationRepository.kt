@@ -45,7 +45,7 @@ class TranslationRepository(
     private val network: NetworkMonitor,
     private val dao: TranslationDao,
 ) {
-    suspend fun translate(text: String, source: String, target: String, origin: String = "text"): TranslationResult {
+    suspend fun translate(text: String, source: String, target: String, origin: String = "text", save: Boolean = true): TranslationResult {
         val input = text.trim()
         if (input.length > MAX_CHARS) throw TextTooLongException(MAX_CHARS)
         val s = settings.current()
@@ -80,7 +80,7 @@ class TranslationRepository(
         }
 
         settings.setLastPairIfText(origin, source, target)
-        if (!s.saveHistory) return result
+        if (!save || !s.saveHistory) return result
         val id = dao.insert(result.toEntity(origin))
         return result.copy(historyId = id)
     }

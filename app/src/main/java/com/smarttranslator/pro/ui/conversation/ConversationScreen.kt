@@ -71,8 +71,24 @@ import com.smarttranslator.pro.util.copyText
 import com.smarttranslator.pro.util.errorMessage
 import com.smarttranslator.pro.util.speechErrorMessage
 
+/** Καρτέλα «Συνομιλία»: δύο άτομα ή ζωντανή μετάφραση ομιλίας/διάλεξης. */
 @Composable
 fun ConversationScreen(c: AppContainer, onOpenPacks: () -> Unit) {
+    var mode by rememberSaveable { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        androidx.compose.material3.TabRow(selectedTabIndex = mode) {
+            androidx.compose.material3.Tab(mode == 0, { mode = 0 }, text = { Text(stringResource(R.string.conv_two_people)) })
+            androidx.compose.material3.Tab(mode == 1, { mode = 1 }, text = { Text(stringResource(R.string.conv_live)) })
+        }
+        Box(Modifier.weight(1f)) {
+            if (mode == 0) TwoPersonScreen(c, onOpenPacks)
+            else com.smarttranslator.pro.ui.live.LiveScreen(c, onOpenPacks)
+        }
+    }
+}
+
+@Composable
+private fun TwoPersonScreen(c: AppContainer, onOpenPacks: () -> Unit) {
     val vm: ConversationViewModel = viewModel(factory = viewModelFactory { initializer { ConversationViewModel(c) } })
     val st by vm.state.collectAsStateWithLifecycle()
     val speaking by vm.speaking.collectAsStateWithLifecycle()
