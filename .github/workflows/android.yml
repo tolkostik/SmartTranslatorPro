@@ -40,7 +40,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      # Το Android SDK υπάρχει ήδη στον runner (ANDROID_HOME)· το setup-android@v3 σπάει πλέον.
+      - name: Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -72,11 +76,11 @@ jobs:
           fi
           echo "STP_KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
 
-      - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest --stacktrace
-
       - name: Build signed release APK
         run: ./gradlew --no-daemon assembleRelease --stacktrace
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest --stacktrace
 
       - name: Verify APK signature
         run: |
