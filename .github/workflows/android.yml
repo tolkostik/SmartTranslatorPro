@@ -66,7 +66,7 @@ jobs:
             echo "STP_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
             echo "Using permanent signing key from secrets."
           else
-            echo "::warning::No STP_KEYSTORE_BASE64 secret. Signing with a TEMPORARY key: future builds will not install over this one. See docs/ΟΔΗΓΙΕΣ_ΕΓΚΑΤΑΣΤΑΣΗΣ.md"
+            echo "::warning::No STP_KEYSTORE_BASE64 secret. Signing with a TEMPORARY key: future builds will not install over this one. See docs/INSTALL.md"
             PASS="temp-$(openssl rand -hex 12)"
             keytool -genkeypair -v -keystore "$KS" -alias stp -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$PASS" -keypass "$PASS" -dname "CN=Smart Translator Pro, O=Temporary, C=GR"
@@ -76,11 +76,9 @@ jobs:
           fi
           echo "STP_KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
 
-      - name: Build signed release APK
-        run: ./gradlew --no-daemon assembleRelease --stacktrace
-
-      - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest --stacktrace
+      # --continue: σε αποτυχία συνεχίζει τις υπόλοιπες εργασίες, ώστε να φανούν όλα τα σφάλματα μαζί
+      - name: Build signed release APK + unit tests
+        run: ./gradlew --no-daemon --continue assembleRelease testDebugUnitTest
 
       - name: Verify APK signature
         run: |

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Αντίγραφο ασφαλείας: ιστορικό (Room) και ρυθμίσεις (DataStore). Τα πακέτα OCR/μετάφρασης ξανακατεβαίνουν. -->
 <full-backup-content>
     <include domain="database" path="." />
-    <include domain="sharedpref" path="." />
-    <exclude domain="file" path="tessdata" />
+    <include domain="file" path="datastore/" />
 </full-backup-content>
