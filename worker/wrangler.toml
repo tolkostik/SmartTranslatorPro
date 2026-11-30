@@ -1,0 +1,13 @@
+name = "smart-translator"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+# deepl | google | libre
+PROVIDER = "deepl"
+# FALLBACK_PROVIDER = "google"
+# LIBRE_URL = "https://libretranslate.com"
+
+# Τα μυστικά ΔΕΝ γράφονται εδώ. Ορίζονται με:
+#   npx wrangler secret put DEEPL_API_KEY
+#   npx wrangler secret put APP_TOKEN
