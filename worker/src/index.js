@@ -5,7 +5,9 @@
  * Η εφαρμογή Android στέλνει μόνο το προαιρετικό APP_TOKEN.
  *
  * Μεταβλητές περιβάλλοντος:
- *   PROVIDER           "deepl" | "google" | "libre"            (προεπιλογή: deepl)
+ *   PROVIDER           "deepl" | "google" | "libre" | "mymemory"
+ *                      (αν λείπει: όποιος έχει κλειδί, αλλιώς mymemory που δεν θέλει κλειδί)
+ *   MYMEMORY_EMAIL     προαιρετικό email για MyMemory (όριο 50.000 αντί 5.000 χαρακτήρες/ημέρα)
  *   DEEPL_API_KEY      κλειδί DeepL (τα δωρεάν τελειώνουν σε ":fx")
  *   GOOGLE_API_KEY     κλειδί Google Cloud Translation (v2)
  *   LIBRE_URL          π.χ. https://libretranslate.com
@@ -80,6 +82,30 @@ async function upstreamError(res, provider) {
   throw new HttpError(502, "PROVIDER_ERROR", `${provider}: HTTP ${res.status}`);
 }
 
+/** Κόβει το κείμενο σε κομμάτια ≤ maxBytes (UTF-8), κατά προτίμηση σε τέλος πρότασης/γραμμής/κενό. */
+export function chunkText(text, maxBytes = 450) {
+  const enc = new TextEncoder();
+  const bytes = (t) => enc.encode(t).length;
+  const out = [];
+  let rest = text;
+  while (bytes(rest) > maxBytes) {
+    let cut = 0, lo = 0, hi = rest.length;
+    while (lo < hi) { // μεγαλύτερο πρόθεμα που χωρά
+      const mid = Math.ceil((lo + hi) / 2);
+      if (bytes(rest.slice(0, mid)) <= maxBytes) lo = mid; else hi = mid - 1;
+    }
+    cut = lo;
+    const head = rest.slice(0, cut);
+    const m = Math.max(head.lastIndexOf("\n"), head.search(/[.!?;。！？][^.!?;。！？]*$/) >= 0 ? head.search(/[.!?;。！？][^.!?;。！？]*$/) + 1 : -1);
+    let at = m > cut * 0.4 ? m : head.lastIndexOf(" ");
+    if (at <= 0) at = cut;
+    out.push(rest.slice(0, at));
+    rest = rest.slice(at);
+  }
+  if (rest.length) out.push(rest);
+  return out;
+}
+
 export const providers = {
   async deepl({ text, source, target }, env, fetchImpl) {
     const key = env.DEEPL_API_KEY;
@@ -117,6 +143,36 @@ export const providers = {
     return { translatedText: t.translatedText, detectedSource: fromProviderCode(t.detectedSourceLanguage) || (source !== "auto" ? source : null) };
   },
 
+  /** MyMemory (translated.net): δωρεάν, χωρίς κλειδί· θέλει γνωστή γλώσσα πηγής και ≤500 bytes ανά αίτημα. */
+  async mymemory({ text, source, target }, env, fetchImpl) {
+    if (source === "auto") throw new HttpError(400, "UNSUPPORTED", "mymemory: source language required");
+    const map = (c) => (c === "zh" ? "zh-CN" : c);
+    const parts = chunkText(text);
+    const done = [];
+    for (const part of parts) {
+      if (!part.trim()) { done.push(part); continue; }
+      const lead = part.match(/^\s*/)[0], trail = part.match(/\s*$/)[0];
+      const u = new URL("https://api.mymemory.translated.net/get");
+      u.searchParams.set("q", part.trim());
+      u.searchParams.set("langpair", `${map(source)}|${map(target)}`);
+      if (env.MYMEMORY_EMAIL) u.searchParams.set("de", env.MYMEMORY_EMAIL);
+      if (env.MYMEMORY_KEY) u.searchParams.set("key", env.MYMEMORY_KEY);
+      const res = await fetchImpl(u.toString(), { method: "GET" });
+      if (!res.ok) await upstreamError(res, "mymemory");
+      const data = await res.json();
+      const status = Number(data.responseStatus);
+      const t = data.responseData && data.responseData.translatedText;
+      if (status === 429 || data.quotaFinished === true || /USED ALL AVAILABLE|QUOTA/i.test(String(t || data.responseDetails || ""))) {
+        throw new HttpError(429, "QUOTA", "mymemory: daily quota exceeded");
+      }
+      if (status !== 200 || typeof t !== "string") {
+        throw new HttpError(400, "UNSUPPORTED", `mymemory: ${data.responseDetails || "status " + data.responseStatus}`);
+      }
+      done.push(lead + t + trail);
+    }
+    return { translatedText: done.join(""), detectedSource: source };
+  },
+
   async libre({ text, source, target }, env, fetchImpl) {
     const base = (env.LIBRE_URL || "").replace(/\/+$/, "");
     if (!base) throw new HttpError(500, "PROVIDER_NOT_CONFIGURED", "LIBRE_URL missing");
@@ -136,13 +192,18 @@ export const providers = {
 };
 
 function providerName(env) {
-  return (env.PROVIDER || "deepl").toLowerCase();
+  if (env.PROVIDER) return env.PROVIDER.toLowerCase();
+  if (env.DEEPL_API_KEY) return "deepl";
+  if (env.GOOGLE_API_KEY) return "google";
+  if (env.LIBRE_URL) return "libre";
+  return "mymemory";
 }
 
 function isConfigured(name, env) {
   if (name === "deepl") return !!env.DEEPL_API_KEY;
   if (name === "google") return !!env.GOOGLE_API_KEY;
   if (name === "libre") return !!env.LIBRE_URL;
+  if (name === "mymemory") return true;
   return false;
 }
 

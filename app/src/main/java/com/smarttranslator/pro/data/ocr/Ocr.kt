@@ -146,6 +146,15 @@ class OcrEngine(private val tessData: TessDataManager) {
         }
     }
 
+    /**
+     * Αναγνωριστής για ζωντανή κάμερα (ML Kit, αρκετά γρήγορος για κάθε καρέ).
+     * null για γλώσσες που χρειάζονται Tesseract (πολύ αργό για ζωντανή εικόνα).
+     */
+    fun liveRecognizer(lang: String): TextRecognizer? {
+        val script = OcrScript.forLanguage(lang)
+        return if (script is OcrScript.Tesseract) null else recognizer(script)
+    }
+
     /** Επιστρέφει το κείμενο της εικόνας (με αλλαγές γραμμής). Κενό αν δεν βρέθηκε κείμενο. */
     suspend fun recognize(bitmap: Bitmap, lang: String): String {
         return when (val script = OcrScript.forLanguage(lang)) {

@@ -90,8 +90,12 @@ class TranslationRepository(
     }
 
     private suspend fun translateOnline(text: String, source: String, target: String, url: String, token: String): TranslationResult {
-        val r = backend.translate(url, token, BackendTranslateRequest(text, source, target))
-        val resolved = if (source == Languages.AUTO) Languages.normalize(r.detectedSource) ?: detector.detect(text) ?: Languages.AUTO else source
+        // Αναγνώριση γλώσσας πρώτα στη συσκευή (δουλεύει με όλους τους παρόχους, ακόμα και όσους θέλουν γνωστή πηγή)
+        val local = if (source == Languages.AUTO) runCatching { detector.detect(text) }.getOrNull() else null
+        val sendSource = local ?: source
+        if (sendSource == target) return TranslationResult(text, text, sendSource, target, true, "online", null, null)
+        val r = backend.translate(url, token, BackendTranslateRequest(text, sendSource, target))
+        val resolved = if (source == Languages.AUTO) local ?: Languages.normalize(r.detectedSource) ?: Languages.AUTO else source
         return TranslationResult(text, r.translatedText, resolved, target, source == Languages.AUTO, "online", r.provider, null)
     }
 

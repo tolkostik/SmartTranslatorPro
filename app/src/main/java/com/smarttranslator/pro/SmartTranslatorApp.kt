@@ -42,6 +42,7 @@ class AppContainer(context: Context) {
     val repository = TranslationRepository(settings, backend, offline, detector, network, database.translations())
 
     val pendingInput = MutableStateFlow<PendingInput?>(null)
+    val live = com.smarttranslator.pro.data.live.LiveSession(context, speech, offline, repository, network)
 
     /**
      * Κατεβάζει πακέτα offline μετάφρασης. Με «μόνο Wi-Fi» ενεργό και χρεώσιμη σύνδεση

@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,6 +105,7 @@ fun CameraScreen(c: AppContainer, onOpenPacks: () -> Unit) {
 
     var hasCamera by remember { mutableStateOf(ctx.hasPermission(Manifest.permission.CAMERA)) }
     var asked by remember { mutableStateOf(false) }
+    var liveMode by rememberSaveable { mutableStateOf(false) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         hasCamera = ok; asked = true
     }
@@ -128,6 +130,17 @@ fun CameraScreen(c: AppContainer, onOpenPacks: () -> Unit) {
                 LanguageButton(st.target, vm::setTarget, Modifier.weight(1f), downloaded = downloaded)
             }
 
+            androidx.compose.material3.TabRow(selectedTabIndex = if (liveMode) 1 else 0, modifier = Modifier.padding(top = 8.dp)) {
+                androidx.compose.material3.Tab(!liveMode, { liveMode = false }, text = { Text(stringResource(R.string.camera_photo)) })
+                androidx.compose.material3.Tab(liveMode, { liveMode = true; vm.reset() }, text = { Text(stringResource(R.string.camera_live)) })
+            }
+            if (liveMode) {
+                Spacer(Modifier.height(8.dp))
+                if (hasCamera) LiveCameraView(c, st.lang, st.target)
+                else Button(onClick = {
+                    if (asked) ctx.openAppSettings() else permLauncher.launch(Manifest.permission.CAMERA)
+                }, modifier = Modifier.padding(16.dp)) { Text(stringResource(if (asked) R.string.open_settings else R.string.allow_camera)) }
+            } else {
             // Ενημέρωση αν η γλώσσα κειμένου χρειάζεται πακέτο OCR (π.χ. Ελληνικά)
             val needsPack = remember(st.lang, ocrInstalled) { vm.needsOcrPack(st.lang) }
             if (needsPack && !st.downloading) {
@@ -251,6 +264,7 @@ fun CameraScreen(c: AppContainer, onOpenPacks: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
+            } // !liveMode
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }

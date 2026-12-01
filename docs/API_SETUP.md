@@ -7,11 +7,25 @@
 Κινητό ──HTTPS + X-App-Token──▶ Worker (κλειδί DeepL/Google ως secret) ──▶ DeepL / Google / LibreTranslate
 ```
 
+## Ο πιο γρήγορος τρόπος (5 λεπτά, χωρίς κλειδί, χωρίς τερματικό)
+1. Λογαριασμός στο **dash.cloudflare.com** (δωρεάν).
+2. **Workers & Pages → Create → Create Worker** → όνομα `smart-translator` → **Deploy**.
+3. **Edit code** → σβήστε ό,τι υπάρχει → επικολλήστε όλο το `worker/src/index.js` (ή το `smart-translator-worker.js`) → **Deploy**.
+4. **Settings → Variables and Secrets → Add**: τύπος **Secret**, όνομα `APP_TOKEN`, τιμή ένας μεγάλος τυχαίος κωδικός.
+   (Προαιρετικά: τύπος Text, `MYMEMORY_EMAIL` = το email σας → 50.000 χαρακτήρες/ημέρα αντί 5.000.)
+5. Στην εφαρμογή: Ρυθμίσεις → Server μετάφρασης → διεύθυνση `https://smart-translator.<λογαριασμός>.workers.dev`
+   και κλειδί εφαρμογής = το APP_TOKEN → Αποθήκευση → Έλεγχος σύνδεσης.
+
+Χωρίς κλειδί παρόχου ο Worker χρησιμοποιεί το δωρεάν **MyMemory** (καλή ποιότητα σε κοινές γλώσσες, ημερήσιο όριο).
+Για καλύτερη ποιότητα/μεγαλύτερο όριο προσθέστε αργότερα κλειδί DeepL ή Google (παρακάτω) ως Secret – ο Worker το
+χρησιμοποιεί αυτόματα.
+
 ## 1. Κλειδί παρόχου (διαλέξτε ένα)
 | Πάροχος | Πού | Σημειώσεις |
 |---|---|---|
 | **DeepL** (προτείνεται) | deepl.com/pro-api → «DeepL API Free» | 500.000 χαρακτήρες/μήνα δωρεάν· τα δωρεάν κλειδιά τελειώνουν σε `:fx` |
 | **Google Cloud Translation** | console.cloud.google.com → ενεργοποίηση «Cloud Translation API» → Credentials → API key | 500.000 χαρ./μήνα δωρεάν· περιορίστε το κλειδί μόνο στο Translation API |
+| **MyMemory** | τίποτα (προεπιλογή όταν δεν υπάρχει κλειδί) | δωρεάν, 5.000 χαρ./ημέρα ή 50.000 με `MYMEMORY_EMAIL` |
 | **LibreTranslate** | δικός σας server ή libretranslate.com (με κλειδί) | ανοιχτό λογισμικό |
 
 Το DeepL δεν υποστηρίζει όλες τις 59 γλώσσες· ορίστε `FALLBACK_PROVIDER=google` (και κλειδί Google) για να

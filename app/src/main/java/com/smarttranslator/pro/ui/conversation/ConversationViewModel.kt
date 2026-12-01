@@ -99,7 +99,7 @@ class ConversationViewModel(private val c: AppContainer) : ViewModel() {
                             send(side, ev.text)
                         }
                         is SpeechEvent.Error -> _state.update { it.copy(listening = null, partial = "", speechError = ev.code) }
-                        SpeechEvent.Ready -> Unit
+                        else -> Unit
                     }
                 }
             } finally {

@@ -2,7 +2,11 @@ package com.smarttranslator.pro.data.speech
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFormat
+import android.os.Build
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import androidx.annotation.RequiresApi
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -24,11 +28,84 @@ sealed interface SpeechEvent {
     data class Partial(val text: String) : SpeechEvent
     data class Final(val text: String) : SpeechEvent
     data class Error(val code: Int) : SpeechEvent
+    /** Ολοκληρωμένο τμήμα σε συνεχή (segmented) συνεδρία, Android 13+. */
+    data class Segment(val text: String) : SpeechEvent
+    /** Τέλος συνεχούς συνεδρίας. */
+    data object SessionEnd : SpeechEvent
 }
 
 /** Αναγνώριση ομιλίας μέσω του SpeechRecognizer της συσκευής (απαιτεί άδεια RECORD_AUDIO). */
 class SpeechInput(private val context: Context) {
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
+
+    /**
+     * Συνεχής αναγνώριση από δική μας πηγή ήχου (PCM 16 bit, mono, 16 kHz) – Android 13+.
+     * Μία συνεδρία χωρίς επανεκκινήσεις: τα τμήματα έρχονται ως [SpeechEvent.Segment].
+     * Η συνεδρία τελειώνει όταν κλείσει ο ήχος (ή αν το διακόψει η υπηρεσία αναγνώρισης).
+     * [onDevice]: χρήση της on-device υπηρεσίας (Android 13+) αντί της προεπιλεγμένης.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun listenStream(lang: String, audio: ParcelFileDescriptor, preferOffline: Boolean, onDevice: Boolean): Flow<SpeechEvent> = callbackFlow {
+        val recognizer = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        else SpeechRecognizer.createSpeechRecognizer(context)
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { trySend(SpeechEvent.Ready) }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onError(error: Int) {
+                trySend(SpeechEvent.Error(error))
+                close()
+            }
+            override fun onResults(results: Bundle?) {
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (text.isNotBlank()) trySend(SpeechEvent.Final(text))
+                trySend(SpeechEvent.SessionEnd)
+                close()
+            }
+            override fun onPartialResults(partialResults: Bundle?) {
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    ?.takeIf { it.isNotBlank() }?.let { trySend(SpeechEvent.Partial(it)) }
+            }
+            override fun onSegmentResults(segmentResults: Bundle) {
+                val text = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (text.isNotBlank()) trySend(SpeechEvent.Segment(text))
+            }
+            override fun onEndOfSegmentedSession() {
+                trySend(SpeechEvent.SessionEnd)
+                close()
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        val tag = Languages.speechTag(lang)
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, tag)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, audio)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, PCM_RATE)
+            putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+        }
+        recognizer.startListening(intent)
+        awaitClose {
+            recognizer.cancel()
+            recognizer.destroy()
+        }
+    }
+
+    fun isOnDeviceAvailable(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+
+    companion object {
+        const val PCM_RATE = 16000
+    }
 
     /**
      * Ξεκινά ακρόαση στη γλώσσα [lang]. Πρέπει να συλλέγεται στο main thread.

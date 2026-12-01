@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handle, deeplTarget, deeplSource } from "../src/index.js";
+import { handle, deeplTarget, deeplSource, chunkText } from "../src/index.js";
 
 const post = (body, headers = {}) =>
   new Request("https://w.example/v1/translate", {
@@ -111,11 +111,46 @@ test("health endpoint", async () => {
   const r = await handle(get(), { DEEPL_API_KEY: "k" });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).provider, "deepl");
-  assert.equal((await handle(get(), {})).status, 500);
+  assert.equal((await handle(get(), { PROVIDER: "deepl" })).status, 500);
+  assert.equal((await (await handle(get(), {})).json()).provider, "mymemory");
   assert.equal((await handle(get(), { DEEPL_API_KEY: "k", APP_TOKEN: "t" })).status, 401);
 });
 
 test("unknown route", async () => {
   const r = await handle(new Request("https://w.example/nope"), { DEEPL_API_KEY: "k" });
   assert.equal(r.status, 404);
+});
+
+test("mymemory: no key needed, explicit source, chunking", async () => {
+  const f = mockFetch((url) => {
+    const q = new URL(url).searchParams.get("q");
+    return ok({ responseStatus: 200, responseData: { translatedText: `[${q.length}]` } });
+  });
+  const long = "Αυτή είναι μια πρόταση. ".repeat(40); // > 500 bytes
+  const res = await handle(post({ text: long, source: "el", target: "en" }), { MYMEMORY_EMAIL: "a@b.c" }, f);
+  const j = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(j.provider, "mymemory");
+  assert.ok(f.calls.length > 1);
+  for (const c of f.calls) {
+    const u = new URL(c.url);
+    assert.equal(u.searchParams.get("langpair"), "el|en");
+    assert.equal(u.searchParams.get("de"), "a@b.c");
+    assert.ok(new TextEncoder().encode(u.searchParams.get("q")).length <= 500);
+  }
+});
+
+test("mymemory: auto source rejected, quota mapped", async () => {
+  const r1 = await handle(post({ text: "hi", source: "auto", target: "el" }), {}, mockFetch(() => ok({})));
+  assert.equal(r1.status, 400);
+  const q = mockFetch(() => ok({ responseStatus: 429, responseData: { translatedText: "MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY" } }));
+  const r2 = await handle(post({ text: "hi", source: "en", target: "el" }), {}, q);
+  assert.equal(r2.status, 429);
+});
+
+test("chunkText keeps all text", () => {
+  const t = "Hello world. ".repeat(100) + "Καλημέρα σας! ".repeat(50);
+  const parts = chunkText(t, 200);
+  assert.equal(parts.join(""), t);
+  for (const p of parts) assert.ok(new TextEncoder().encode(p).length <= 200);
 });

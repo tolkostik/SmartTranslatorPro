@@ -196,7 +196,7 @@ class TranslateViewModel(private val c: AppContainer) : ViewModel() {
                         }
                         is SpeechEvent.Level -> _state.update { it.copy(micLevel = ev.rmsDb) }
                         is SpeechEvent.Error -> _state.update { it.copy(speechError = ev.code, listening = false) }
-                        SpeechEvent.Ready -> Unit
+                        else -> Unit
                     }
                 }
             } finally {
