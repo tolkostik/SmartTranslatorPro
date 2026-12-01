@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -158,7 +159,7 @@ fun LanguagePacksScreen(c: AppContainer, onBack: () -> Unit) {
                                     when {
                                         progress != null -> stringResource(R.string.pack_downloading) +
                                             if (progress >= 0f) " ${(progress * 100).toInt()}%" else ""
-                                        isDown -> stringResource(R.string.pack_installed) + " · " +
+                                        isDown -> stringResource(if (c.tessData.isBest(tess)) R.string.pack_installed else R.string.pack_installed_basic) + " · " +
                                             android.text.format.Formatter.formatShortFileSize(ctx, c.tessData.sizeOf(tess))
                                         else -> stringResource(R.string.pack_not_installed)
                                     }
@@ -170,7 +171,14 @@ fun LanguagePacksScreen(c: AppContainer, onBack: () -> Unit) {
                             trailingContent = {
                                 when {
                                     progress != null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                    isDown -> IconButton(onClick = { toDelete = 1 to code }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete)) }
+                                    isDown -> Row {
+                                        if (!c.tessData.isBest(tess)) {
+                                            IconButton(onClick = { runSafely { c.downloadOcrPack(code) } }) {
+                                                Icon(Icons.Filled.Refresh, stringResource(R.string.pack_upgrade))
+                                            }
+                                        }
+                                        IconButton(onClick = { toDelete = 1 to code }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete)) }
+                                    }
                                     else -> IconButton(onClick = { runSafely { c.downloadOcrPack(code) } }) {
                                         Icon(Icons.Filled.Download, stringResource(R.string.download))
                                     }

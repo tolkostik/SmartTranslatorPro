@@ -36,7 +36,7 @@ class AppContainer(context: Context) {
     val offline = OfflineTranslator()
     val detector = LanguageDetector()
     val tessData = TessDataManager(context, http)
-    val ocr = OcrEngine(tessData)
+    val ocr = OcrEngine(tessData, detector)
     val speech = SpeechInput(context)
     val tts = TtsManager(context)
     val repository = TranslationRepository(settings, backend, offline, detector, network, database.translations())

@@ -109,4 +109,12 @@ class LanguageDetector {
         val raw = client.identifyLanguage(text.take(500)).await()
         return Languages.normalize(raw)
     }
+
+    /** Πιθανότερη γλώσσα και βεβαιότητα 0..1 (για να κρίνουμε αν ένα αποτέλεσμα OCR βγάζει νόημα). */
+    suspend fun detectWithConfidence(text: String): Pair<String?, Float> {
+        if (text.isBlank()) return null to 0f
+        val list = client.identifyPossibleLanguages(text.take(500)).await()
+        val top = list.maxByOrNull { it.confidence } ?: return null to 0f
+        return Languages.normalize(top.languageTag) to top.confidence
+    }
 }

@@ -31,7 +31,7 @@ data class AppSettings(
     val lastTarget: String = "en",
     val convA: String = "el",
     val convB: String = "en",
-    val cameraLang: String = "en",
+    val cameraLang: String = Languages.AUTO,
     val cameraTarget: String = "el",
 ) {
     val backendConfigured: Boolean get() = backendUrl.startsWith("https://")

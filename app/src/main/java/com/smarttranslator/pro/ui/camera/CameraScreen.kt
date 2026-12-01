@@ -125,7 +125,7 @@ fun CameraScreen(c: AppContainer, onOpenPacks: () -> Unit) {
             ScreenHeader(stringResource(R.string.tab_camera))
 
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                LanguageButton(st.lang, vm::setLang, Modifier.weight(1f), downloaded = downloaded)
+                LanguageButton(st.lang, vm::setLang, Modifier.weight(1f), allowAuto = true, downloaded = downloaded, detected = st.detectedLang)
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(horizontal = 8.dp))
                 LanguageButton(st.target, vm::setTarget, Modifier.weight(1f), downloaded = downloaded)
             }
@@ -218,6 +218,16 @@ fun CameraScreen(c: AppContainer, onOpenPacks: () -> Unit) {
                     )
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
                 }
+            }
+            if (st.lowConfidence && st.ocrText.isNotBlank()) {
+                val sug = remember(st.lang, ocrInstalled) { vm.suggestedOcrLang() }
+                ErrorCard(
+                    if (sug != null) stringResource(R.string.ocr_unsure_pack, Languages.displayName(sug))
+                    else stringResource(R.string.ocr_unsure),
+                    if (sug != null) stringResource(R.string.download) else null,
+                    if (sug != null) vm::downloadOcrPackAndRetry else null,
+                    Modifier.padding(12.dp),
+                )
             }
             if (st.noText) {
                 Text(stringResource(R.string.ocr_no_text), modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)

@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smarttranslator.pro.AppContainer
+import com.smarttranslator.pro.data.Languages
 import com.smarttranslator.pro.data.TranslationResult
 import com.smarttranslator.pro.data.ocr.OcrScript
 import com.smarttranslator.pro.data.speech.SpeakResult
@@ -34,6 +35,10 @@ data class CameraUiState(
     val translating: Boolean = false,
     val result: TranslationResult? = null,
     val error: Throwable? = null,
+    /** Γλώσσα που βρέθηκε με την «Αυτόματη αναγνώριση». */
+    val detectedLang: String? = null,
+    /** Η αυτόματη αναγνώριση δεν είναι σίγουρη για το κείμενο. */
+    val lowConfidence: Boolean = false,
     val downloading: Boolean = false,
     val speakIssue: SpeakResult? = null,
 )
@@ -98,9 +103,21 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
     fun process(bitmap: Bitmap) {
         job?.cancel()
         job = viewModelScope.launch {
-            _state.update { it.copy(image = bitmap, recognizing = true, ocrText = "", noText = false, result = null, error = null) }
+            _state.update {
+                it.copy(image = bitmap, recognizing = true, ocrText = "", noText = false, result = null, error = null,
+                    detectedLang = null, lowConfidence = false)
+            }
             try {
-                val text = c.ocr.recognize(bitmap, _state.value.lang)
+                val lang = _state.value.lang
+                val text = if (lang == Languages.AUTO) {
+                    val s = c.settings.current()
+                    val preferred = listOfNotNull(
+                        Languages.normalize(java.util.Locale.getDefault().language), s.convA, s.convB, s.lastSource, s.cameraTarget,
+                    )
+                    val out = c.ocr.recognizeAuto(bitmap, preferred)
+                    _state.update { it.copy(detectedLang = out.lang, lowConfidence = !out.confident && out.text.isNotBlank()) }
+                    out.text
+                } else c.ocr.recognize(bitmap, lang)
                 _state.update { it.copy(ocrText = text, recognizing = false, noText = text.isBlank()) }
                 if (text.isNotBlank()) doTranslate(text)
             } catch (e: CancellationException) {
@@ -122,13 +139,14 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
 
     private suspend fun doTranslate(text: String) {
         val st = _state.value
-        if (st.lang == st.target) {
+        val source = if (st.lang == Languages.AUTO) st.detectedLang ?: Languages.AUTO else st.lang
+        if (source == st.target) {
             _state.update { it.copy(result = null) }
             return
         }
         _state.update { it.copy(translating = true, error = null) }
         try {
-            val r = c.repository.translate(text, st.lang, st.target, origin = "camera")
+            val r = c.repository.translate(text, source, st.target, origin = "camera")
             _state.update { it.copy(result = r, translating = false) }
         } catch (e: CancellationException) {
             throw e
@@ -137,11 +155,20 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
+    /** Γλώσσα του πακέτου OCR που προτείνεται (η επιλεγμένη ή, με «Αυτόματη», η γλώσσα της συσκευής). */
+    fun suggestedOcrLang(): String? {
+        val l = _state.value.lang
+        if (l != Languages.AUTO) return l.takeIf { needsOcrPack(it) }
+        val dev = Languages.normalize(java.util.Locale.getDefault().language) ?: return null
+        return dev.takeIf { needsOcrPack(it) }
+    }
+
     fun downloadOcrPackAndRetry() {
+        val lang = suggestedOcrLang() ?: _state.value.lang
         viewModelScope.launch {
             _state.update { it.copy(downloading = true, error = null) }
             try {
-                c.downloadOcrPack(_state.value.lang)
+                c.downloadOcrPack(lang)
                 _state.update { it.copy(downloading = false) }
                 _state.value.image?.let { process(it) }
             } catch (e: CancellationException) {

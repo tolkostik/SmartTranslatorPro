@@ -120,6 +120,10 @@
     <string name="live_camera_pause">Pause</string>
     <string name="live_camera_resume">Resume</string>
     <string name="live_camera_unsupported">Live camera does not support %1$s (slow recognition). Please use the Photo tab.</string>
+    <string name="pack_installed_basic">Installed (basic accuracy – tap ⟳ to upgrade)</string>
+    <string name="pack_upgrade">Upgrade accuracy</string>
+    <string name="ocr_unsure">I\'m not sure the text was read correctly. Choose the text language (top left) and try again, close up and in good light.</string>
+    <string name="ocr_unsure_pack">The text was probably not read correctly. If it is in %1$s, download the OCR pack (a few MB) – the app will read it again.</string>
     <string name="capture">Take photo</string>
     <string name="captured_image">Photo</string>
     <string name="gallery">Gallery</string>

@@ -121,6 +121,10 @@
     <string name="live_camera_pause">Παύση</string>
     <string name="live_camera_resume">Συνέχεια</string>
     <string name="live_camera_unsupported">Η ζωντανή κάμερα δεν υποστηρίζει %1$s (αργή αναγνώριση). Χρησιμοποιήστε την καρτέλα «Φωτογραφία».</string>
+    <string name="pack_installed_basic">Εγκατεστημένο (βασική ακρίβεια – πατήστε ⟳ για αναβάθμιση)</string>
+    <string name="pack_upgrade">Αναβάθμιση ακρίβειας</string>
+    <string name="ocr_unsure">Δεν είμαι σίγουρος ότι διάβασα σωστά το κείμενο. Επιλέξτε τη γλώσσα του κειμένου (πάνω αριστερά) και τραβήξτε ξανά, κοντά και με καλό φως.</string>
+    <string name="ocr_unsure_pack">Το κείμενο μάλλον δεν διαβάστηκε σωστά. Αν είναι στα %1$s, κατεβάστε το πακέτο OCR (λίγα MB) – η εφαρμογή θα το ξαναδιαβάσει.</string>
     <string name="capture">Λήψη φωτογραφίας</string>
     <string name="captured_image">Φωτογραφία</string>
     <string name="gallery">Συλλογή</string>

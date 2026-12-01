@@ -128,6 +128,10 @@ S = {
  "live_camera_pause": ("Παύση", "Pause"),
  "live_camera_resume": ("Συνέχεια", "Resume"),
  "live_camera_unsupported": ("Η ζωντανή κάμερα δεν υποστηρίζει %1$s (αργή αναγνώριση). Χρησιμοποιήστε την καρτέλα «Φωτογραφία».", "Live camera does not support %1$s (slow recognition). Please use the Photo tab."),
+ "pack_installed_basic": ("Εγκατεστημένο (βασική ακρίβεια – πατήστε ⟳ για αναβάθμιση)", "Installed (basic accuracy – tap ⟳ to upgrade)"),
+ "pack_upgrade": ("Αναβάθμιση ακρίβειας", "Upgrade accuracy"),
+ "ocr_unsure": ("Δεν είμαι σίγουρος ότι διάβασα σωστά το κείμενο. Επιλέξτε τη γλώσσα του κειμένου (πάνω αριστερά) και τραβήξτε ξανά, κοντά και με καλό φως.", "I'm not sure the text was read correctly. Choose the text language (top left) and try again, close up and in good light."),
+ "ocr_unsure_pack": ("Το κείμενο μάλλον δεν διαβάστηκε σωστά. Αν είναι στα %1$s, κατεβάστε το πακέτο OCR (λίγα MB) – η εφαρμογή θα το ξαναδιαβάσει.", "The text was probably not read correctly. If it is in %1$s, download the OCR pack (a few MB) – the app will read it again."),
  # Κάμερα
  "capture": ("Λήψη φωτογραφίας", "Take photo"),
  "captured_image": ("Φωτογραφία", "Photo"),
