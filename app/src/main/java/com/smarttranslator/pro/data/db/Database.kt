@@ -67,7 +67,7 @@ interface TranslationDao {
     suspend fun count(): Int
 }
 
-@Database(entities = [TranslationEntity::class], version = 1, exportSchema = true)
+@Database(entities = [TranslationEntity::class], version = 1, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun translations(): TranslationDao
 
