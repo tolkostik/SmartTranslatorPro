@@ -165,11 +165,11 @@
     <string name="mode_auto">Automatic</string>
     <string name="mode_online">Online</string>
     <string name="mode_offline">Offline</string>
-    <string name="mode_auto_desc">Online when connected and a server is set; otherwise offline using downloaded packs.</string>
-    <string name="mode_online_desc">Always through the translation server (best quality, needs internet).</string>
+    <string name="mode_auto_desc">Online when connected (free: Google/MyMemory, or your own server); offline with downloaded packs when there is no internet.</string>
+    <string name="mode_online_desc">Always online: free sources (Google, MyMemory) or your own server if you set one.</string>
     <string name="mode_offline_desc">Always on-device with ML Kit. No text is sent over the internet.</string>
     <string name="set_backend">Translation server</string>
-    <string name="set_backend_desc">The address of your own backend (e.g. a Cloudflare Worker). The DeepL/Google key is kept only on the server, never in the app.</string>
+    <string name="set_backend_desc">Optional. Without a server the app uses free sources (Google, MyMemory). Your own server (e.g. a Cloudflare Worker with DeepL) gives steadier/better quality.</string>
     <string name="backend_url">Server URL (https)</string>
     <string name="https_required">https:// is required</string>
     <string name="app_token">App token (APP_TOKEN, optional)</string>

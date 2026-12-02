@@ -39,7 +39,8 @@ class AppContainer(context: Context) {
     val ocr = OcrEngine(tessData, detector)
     val speech = SpeechInput(context)
     val tts = TtsManager(context)
-    val repository = TranslationRepository(settings, backend, offline, detector, network, database.translations())
+    val repository = TranslationRepository(settings, backend, offline, detector, network, database.translations(),
+        com.smarttranslator.pro.data.net.FreeOnlineTranslator(http))
 
     val pendingInput = MutableStateFlow<PendingInput?>(null)
     val voskModels = com.smarttranslator.pro.data.live.VoskModels(context, http)

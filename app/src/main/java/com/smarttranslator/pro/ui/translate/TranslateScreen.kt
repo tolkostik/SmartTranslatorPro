@@ -115,7 +115,7 @@ fun TranslateScreen(c: AppContainer, onOpenSettings: () -> Unit, onOpenPacks: ()
                 val usingOnline = when (settings.mode) {
                     TranslationMode.ONLINE -> true
                     TranslationMode.OFFLINE -> false
-                    TranslationMode.AUTO -> online && settings.backendConfigured
+                    TranslationMode.AUTO -> online
                 }
                 InfoChip(
                     text = stringResource(if (usingOnline) R.string.mode_online_short else R.string.mode_offline_short),

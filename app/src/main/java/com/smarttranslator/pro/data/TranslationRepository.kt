@@ -44,16 +44,17 @@ class TranslationRepository(
     private val detector: LanguageDetector,
     private val network: NetworkMonitor,
     private val dao: TranslationDao,
+    private val free: com.smarttranslator.pro.data.net.FreeOnlineTranslator,
 ) {
     suspend fun translate(text: String, source: String, target: String, origin: String = "text", save: Boolean = true): TranslationResult {
         val input = text.trim()
         if (input.length > MAX_CHARS) throw TextTooLongException(MAX_CHARS)
         val s = settings.current()
-        val online = s.backendConfigured && network.isOnline()
+        // Online δουλεύει πάντα: με δικό σας server αν έχει ρυθμιστεί, αλλιώς με δωρεάν πηγές (Google, MyMemory)
+        val online = network.isOnline()
 
         val result: TranslationResult = when (s.mode) {
             TranslationMode.ONLINE -> {
-                if (!s.backendConfigured) throw BackendException(BackendException.Kind.NOT_CONFIGURED)
                 if (!network.isOnline()) throw BackendException(BackendException.Kind.NO_INTERNET)
                 translateOnline(input, source, target, s.backendUrl, s.appToken)
             }
@@ -73,8 +74,7 @@ class TranslationRepository(
                 try {
                     translateOffline(input, source, target)
                 } catch (m: MissingModelsException) {
-                    val why = if (!s.backendConfigured) BackendException.Kind.NOT_CONFIGURED else BackendException.Kind.NO_INTERNET
-                    throw MissingModelsException(m.languages, onlineError = why)
+                    throw MissingModelsException(m.languages, onlineError = BackendException.Kind.NO_INTERNET)
                 }
             }
         }
@@ -90,6 +90,14 @@ class TranslationRepository(
     }
 
     private suspend fun translateOnline(text: String, source: String, target: String, url: String, token: String): TranslationResult {
+        if (!url.startsWith("https://")) {
+            // Χωρίς δικό σας server: δωρεάν πηγές
+            val local = if (source == Languages.AUTO) runCatching { detector.detect(text) }.getOrNull() else null
+            if (local != null && local == target) return TranslationResult(text, text, local, target, true, "online", null, null)
+            val r = free.translate(text, source, target, local)
+            val resolved = if (source == Languages.AUTO) local ?: Languages.normalize(r.detected) ?: Languages.AUTO else source
+            return TranslationResult(text, r.text, resolved, target, source == Languages.AUTO, "online", r.provider, null)
+        }
         // Αναγνώριση γλώσσας πρώτα στη συσκευή (δουλεύει με όλους τους παρόχους, ακόμα και όσους θέλουν γνωστή πηγή)
         val local = if (source == Languages.AUTO) runCatching { detector.detect(text) }.getOrNull() else null
         val sendSource = local ?: source

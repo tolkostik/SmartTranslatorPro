@@ -166,11 +166,11 @@
     <string name="mode_auto">Αυτόματα</string>
     <string name="mode_online">Online</string>
     <string name="mode_offline">Offline</string>
-    <string name="mode_auto_desc">Online όταν υπάρχει σύνδεση και server· αλλιώς offline με τα κατεβασμένα πακέτα.</string>
-    <string name="mode_online_desc">Πάντα μέσω του server μετάφρασης (καλύτερη ποιότητα, χρειάζεται internet).</string>
+    <string name="mode_auto_desc">Online όταν υπάρχει internet (δωρεάν: Google/MyMemory, ή ο δικός σας server)· χωρίς internet, offline με τα κατεβασμένα πακέτα.</string>
+    <string name="mode_online_desc">Πάντα online: δωρεάν πηγές (Google, MyMemory) ή ο δικός σας server αν τον ορίσετε.</string>
     <string name="mode_offline_desc">Πάντα στη συσκευή με ML Kit. Δεν στέλνεται κείμενο στο internet.</string>
     <string name="set_backend">Server μετάφρασης</string>
-    <string name="set_backend_desc">Η διεύθυνση του δικού σας backend (π.χ. Cloudflare Worker). Το κλειδί DeepL/Google φυλάσσεται μόνο στον server, ποτέ στην εφαρμογή.</string>
+    <string name="set_backend_desc">Προαιρετικό. Χωρίς server η εφαρμογή χρησιμοποιεί δωρεάν πηγές (Google, MyMemory). Με δικό σας server (π.χ. Cloudflare Worker με DeepL) παίρνετε σταθερότερη/καλύτερη ποιότητα.</string>
     <string name="backend_url">Διεύθυνση server (https)</string>
     <string name="https_required">Απαιτείται https://</string>
     <string name="app_token">Κλειδί εφαρμογής (APP_TOKEN, προαιρετικό)</string>
