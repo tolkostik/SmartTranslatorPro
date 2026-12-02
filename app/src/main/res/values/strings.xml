@@ -105,7 +105,7 @@
     <string name="live_src_device">Ήχος κινητού</string>
     <string name="live_src_mic_desc">Ακούει τον χώρο: διάλεξη, ομιλητής, τηλεόραση.</string>
     <string name="live_src_device_desc">Μεταφράζει ό,τι παίζει το ίδιο το κινητό (βίντεο, διαδικτυακή διάλεξη). Θα ζητηθεί άδεια «καταγραφής». Κλήσεις και ορισμένες εφαρμογές δεν επιτρέπουν καταγραφή ήχου.</string>
-    <string name="live_src_device_needs13">Ο «Ήχος κινητού» χρειάζεται Android 13 ή νεότερο.</string>
+    <string name="live_src_device_needs13">Για ομιλητή σε αυτή τη γλώσσα, ο «Ήχος κινητού» χρειάζεται Android 13+. Με Αγγλικά, Γερμανικά, Γαλλικά, Ισπανικά, Ιταλικά, Ρωσικά κ.ά. δουλεύει από Android 10.</string>
     <string name="live_device_unsupported">Η υπηρεσία αναγνώρισης ομιλίας αυτής της συσκευής δεν δέχεται ήχο από το κινητό. Χρησιμοποιήστε «Μικρόφωνο».</string>
     <string name="live_overlay">Παράθυρο υποτίτλων</string>
     <string name="live_overlay_desc">Οι υπότιτλοι φαίνονται πάνω από άλλες εφαρμογές (YouTube, Zoom, browser). Σύρετέ το όπου θέλετε.</string>
@@ -125,6 +125,15 @@
     <string name="pack_upgrade">Αναβάθμιση ακρίβειας</string>
     <string name="ocr_unsure">Δεν είμαι σίγουρος ότι διάβασα σωστά το κείμενο. Επιλέξτε τη γλώσσα του κειμένου (πάνω αριστερά) και τραβήξτε ξανά, κοντά και με καλό φως.</string>
     <string name="ocr_unsure_pack">Το κείμενο μάλλον δεν διαβάστηκε σωστά. Αν είναι στα %1$s, κατεβάστε το πακέτο OCR (λίγα MB) – η εφαρμογή θα το ξαναδιαβάσει.</string>
+    <string name="live_src_device_needs10">Ο «Ήχος κινητού» χρειάζεται Android 10 ή νεότερο.</string>
+    <string name="live_engine_vosk">Συνεχής, στη συσκευή ✓</string>
+    <string name="live_asr_vosk_ready">Αναγνώριση ομιλίας (%1$s): στη συσκευή, συνεχής, χωρίς internet ✓</string>
+    <string name="live_asr_vosk_download">Αναγνώριση ομιλίας (%1$s): στη συσκευή – με την «Έναρξη» κατεβαίνει μία φορά μοντέλο ~%2$d MB.</string>
+    <string name="live_asr_system">Αναγνώριση ομιλίας (%1$s): υπηρεσία ομιλίας της συσκευής (Google).</string>
+    <string name="live_model_downloading">Λήψη μοντέλου ομιλίας (%1$s)…</string>
+    <string name="save_document">Αποθήκευση σε έγγραφο</string>
+    <string name="document_saved">Το έγγραφο αποθηκεύτηκε.</string>
+    <string name="document_not_saved">Δεν αποθηκεύτηκε το έγγραφο.</string>
     <string name="capture">Λήψη φωτογραφίας</string>
     <string name="captured_image">Φωτογραφία</string>
     <string name="gallery">Συλλογή</string>

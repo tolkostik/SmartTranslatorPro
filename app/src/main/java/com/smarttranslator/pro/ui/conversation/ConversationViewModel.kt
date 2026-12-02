@@ -23,6 +23,7 @@ data class ConvMessage(
     val sourceLang: String,
     val targetLang: String,
     val mode: String,
+    val time: Long = System.currentTimeMillis(),
 )
 
 data class ConversationUiState(
@@ -156,6 +157,19 @@ class ConversationViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val res = c.tts.speak(msg.translated, msg.targetLang, c.settings.current().speechRate, id)
             if (res != SpeakResult.OK) _state.update { it.copy(speakIssue = res) }
+        }
+    }
+
+    /** Όλη η συνομιλία σε κείμενο, για αποθήκευση σε έγγραφο ή κοινοποίηση. */
+    fun transcript(): String {
+        val st = _state.value
+        val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT)
+        val head = "Συνομιλία ${com.smarttranslator.pro.data.Languages.displayName(st.langA)} ↔ " +
+            com.smarttranslator.pro.data.Languages.displayName(st.langB) + " – " +
+            java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.ROOT).format(java.util.Date())
+        return head + "\n\n" + st.messages.joinToString("\n\n") { m ->
+            val who = if (m.side == Side.A) "A" else "B"
+            "[${fmt.format(java.util.Date(m.time))}] $who: ${m.original}\n→ ${m.translated}"
         }
     }
 

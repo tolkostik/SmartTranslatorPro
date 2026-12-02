@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.ScreenRotation
@@ -68,6 +70,7 @@ import com.smarttranslator.pro.ui.components.ScreenHeader
 import com.smarttranslator.pro.ui.components.rememberMicAction
 import com.smarttranslator.pro.ui.components.showSpeakIssue
 import com.smarttranslator.pro.util.copyText
+import com.smarttranslator.pro.util.shareText
 import com.smarttranslator.pro.util.errorMessage
 import com.smarttranslator.pro.util.speechErrorMessage
 
@@ -97,6 +100,7 @@ private fun TwoPersonScreen(c: AppContainer, onOpenPacks: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     var pendingSide by remember { mutableStateOf(Side.A) }
     val mic = rememberMicAction(snackbar) { vm.listen(pendingSide) }
+    val saveDoc = com.smarttranslator.pro.ui.components.rememberSaveDocument(snackbar) { vm.transcript() }
     var typing by rememberSaveable { mutableStateOf<Side?>(null) }
     val list = rememberLazyListState()
 
@@ -115,6 +119,12 @@ private fun TwoPersonScreen(c: AppContainer, onOpenPacks: () -> Unit) {
                 IconButton(onClick = vm::toggleFaceToFace) {
                     Icon(Icons.Filled.ScreenRotation, stringResource(R.string.face_to_face),
                         tint = if (st.faceToFace) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = { saveDoc.launch(com.smarttranslator.pro.ui.components.docName("conversation")) }, enabled = st.messages.isNotEmpty()) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Description, stringResource(R.string.save_document))
+                }
+                IconButton(onClick = { ctx.shareText(vm.transcript()) }, enabled = st.messages.isNotEmpty()) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Share, stringResource(R.string.share))
                 }
                 IconButton(onClick = vm::clear, enabled = st.messages.isNotEmpty()) {
                     Icon(Icons.Filled.DeleteSweep, stringResource(R.string.clear_conversation))

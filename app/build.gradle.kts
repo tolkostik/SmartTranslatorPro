@@ -126,6 +126,9 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.0")
     implementation("androidx.camera:camera-view:1.4.0")
     implementation("com.google.guava:listenablefuture:1.0")
+    // Vosk: συνεχής αναγνώριση ομιλίας στη συσκευή (ζωντανή μετάφραση, ήχος κινητού)
+    implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

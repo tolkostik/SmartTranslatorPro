@@ -36,7 +36,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.OutputStream
 import kotlin.math.log10
@@ -69,6 +71,10 @@ data class LiveState(
     val showOriginal: Boolean = true,
     /** «συνεχής» (Android 13+, χωρίς κενά) ή «επανεκκινήσεις» (παλιότερη μέθοδος) */
     val continuous: Boolean = false,
+    /** Μηχανή αναγνώρισης που τρέχει: «vosk», «google-stream», «google-restart» ή "" */
+    val engine: String = "",
+    /** Λήψη μοντέλου ομιλίας Vosk σε εξέλιξη (0..1, −1 άγνωστο) – null αν όχι. */
+    val modelProgress: Float? = null,
     val warning: Int? = null,
     val fatalSpeechError: Int? = null,
     /** Η συσκευή δεν μπορεί να αναγνωρίσει ομιλία από τον ήχο του κινητού. */
@@ -82,7 +88,10 @@ data class LiveState(
 /** Συνεχής ανάγνωση PCM 16 kHz mono από AudioRecord προς τον τρέχοντα «αποδέκτη» (pipe). */
 private class PcmCapture(private val record: AudioRecord) {
     @Volatile var sink: OutputStream? = null
+    /** Προαιρετικός καταναλωτής PCM (π.χ. Vosk) – καλείται στο νήμα λήψης. */
+    @Volatile var onPcm: ((ByteArray, Int) -> Unit)? = null
     @Volatile var level: Float = 0f
+    @Volatile private var stopped = false
     @Volatile var loudMillis: Long = 0
     @Volatile private var running = false
     private var thread: Thread? = null
@@ -107,6 +116,7 @@ private class PcmCapture(private val record: AudioRecord) {
                 val dbfs = if (rms < 1) -90.0 else 20 * log10(rms / 32768.0)
                 level = ((dbfs + 60) / 6).toFloat().coerceIn(0f, 10f)
                 if (rms > 500) loudMillis += n * 1000L / SpeechInput.PCM_RATE
+                onPcm?.let { cb -> runCatching { cb(bytes, n * 2) } }
                 val out = sink
                 if (out != null) {
                     try {
@@ -120,10 +130,12 @@ private class PcmCapture(private val record: AudioRecord) {
     }
 
     fun stop() {
+        if (stopped) return
+        stopped = true
         running = false
         runCatching { record.stop() }
-        thread?.join(500)
-        record.release()
+        thread?.join(800)
+        runCatching { record.release() }
         sink = null
     }
 }
@@ -139,6 +151,7 @@ private class PcmCapture(private val record: AudioRecord) {
 class LiveSession(
     private val context: Context,
     private val speech: SpeechInput,
+    val vosk: VoskModels,
     private val offline: OfflineTranslator,
     private val repository: TranslationRepository,
     private val network: NetworkMonitor,
@@ -174,7 +187,11 @@ class LiveSession(
         else _state.update { it.copy(speakerLang = it.myLang, myLang = it.speakerLang) }
     }
 
-    fun setSource(s: LiveSource) { if (!_state.value.running) _state.update { it.copy(source = s, deviceAudioUnsupported = false) } }
+    /** Αλλαγή πηγής· αν τρέχει, σταματά (η νέα πηγή ξεκινά με «Έναρξη»). */
+    fun setSource(s: LiveSource) {
+        if (_state.value.running) stop()
+        _state.update { it.copy(source = s, deviceAudioUnsupported = false) }
+    }
     fun setOverlay(on: Boolean) = _state.update { it.copy(overlay = on) }
     fun setQuick(q: Boolean) = _state.update { it.copy(quick = q) }
     fun changeFont(delta: Float) = _state.update { it.copy(fontScale = (it.fontScale + delta).coerceIn(0.8f, 2.2f)) }
@@ -193,13 +210,41 @@ class LiveSession(
     /** Έναρξη. Για [LiveSource.DEVICE_AUDIO] χρειάζεται [mediaProjection] (άδεια καταγραφής οθόνης/ήχου). */
     fun start(source: LiveSource, mediaProjection: MediaProjection? = null) {
         if (_state.value.running) return
-        if (!speech.isAvailable()) { _state.update { it.copy(unavailable = true) }; return }
+        val lang0 = _state.value.speakerLang
+        if (!vosk.supports(lang0) && !speech.isAvailable()) { _state.update { it.copy(unavailable = true) }; return }
         projection = mediaProjection
         _state.update {
-            it.copy(running = true, source = source, warning = null, fatalSpeechError = null, error = null, deviceAudioUnsupported = false)
+            it.copy(running = true, source = source, warning = null, fatalSpeechError = null, error = null,
+                deviceAudioUnsupported = false, engine = "", modelProgress = null)
         }
         committedUnits = 0
         loopJob = scope.launch {
+            // 1) Vosk: συνεχής αναγνώριση στη συσκευή, για μικρόφωνο ΚΑΙ ήχο κινητού, και στο παρασκήνιο
+            if (vosk.supports(lang0)) {
+                if (!vosk.isInstalled(lang0)) {
+                    val pj = launch { vosk.progress.collect { m -> _state.update { it.copy(modelProgress = m[lang0] ?: it.modelProgress) } } }
+                    try {
+                        _state.update { it.copy(modelProgress = -1f) }
+                        vosk.download(lang0)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _state.update { it.copy(running = false, error = e, modelProgress = null) }
+                        return@launch
+                    } finally {
+                        pj.cancel()
+                        _state.update { it.copy(modelProgress = null) }
+                    }
+                }
+                val rec = if (source == LiveSource.DEVICE_AUDIO) mediaProjection?.let { createPlaybackRecord(it) } else createMicRecord()
+                if (rec == null) {
+                    if (source == LiveSource.DEVICE_AUDIO) failDeviceAudio() else _state.update { it.copy(running = false, fatalSpeechError = SpeechRecognizer.ERROR_AUDIO) }
+                    return@launch
+                }
+                runVosk(rec, lang0)
+                return@launch
+            }
+            // 2) Υπηρεσία ομιλίας της συσκευής (Google κ.λπ.)
             val canStream = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             if (source == LiveSource.DEVICE_AUDIO) {
                 if (!canStream || mediaProjection == null) { failDeviceAudio(); return@launch }
@@ -272,6 +317,57 @@ class LiveSession(
         }.getOrNull()
     }
 
+    // ------------------------------------------------------------------ Vosk
+
+    private var voskModel: Pair<String, org.vosk.Model>? = null
+
+    private suspend fun loadVosk(lang: String): org.vosk.Model = withContext(Dispatchers.IO) {
+        voskModel?.takeIf { it.first == lang }?.second ?: run {
+            voskModel?.second?.let { runCatching { it.close() } }
+            val path = vosk.pathFor(lang) ?: throw IOException("Speech model missing")
+            org.vosk.Model(path.absolutePath).also { voskModel = lang to it }
+        }
+    }
+
+    private suspend fun runVosk(record: AudioRecord, lang: String) {
+        val model = try {
+            loadVosk(lang)
+        } catch (e: Exception) {
+            runCatching { record.release() }
+            _state.update { it.copy(running = false, error = e) }
+            return
+        }
+        val recognizer = org.vosk.Recognizer(model, SpeechInput.PCM_RATE.toFloat())
+        val cap = PcmCapture(record)
+        var lastPartial = ""
+        var chunks = 0
+        cap.onPcm = { bytes, len ->
+            if (recognizer.acceptWaveForm(bytes, len)) {
+                val text = runCatching { org.json.JSONObject(recognizer.result).optString("text") }.getOrDefault("")
+                lastPartial = ""
+                if (text.isNotBlank()) scope.launch { onFinal(text) }
+            } else if (++chunks % 2 == 0) { // ανανέωση τρέχουσας φράσης κάθε ~200 ms
+                val p = runCatching { org.json.JSONObject(recognizer.partialResult).optString("partial") }.getOrDefault("")
+                if (p.isNotBlank() && p != lastPartial) {
+                    lastPartial = p
+                    scope.launch { onPartial(p) }
+                }
+            }
+        }
+        capture = cap
+        cap.start()
+        _state.update { it.copy(continuous = true, engine = "vosk", warning = null) }
+        val levelJob = scope.launch { while (isActive) { _state.update { it.copy(micLevel = cap.level) }; delay(120) } }
+        try {
+            awaitCancellation()
+        } finally {
+            levelJob.cancel()
+            cap.stop()
+            if (capture === cap) capture = null
+            runCatching { recognizer.close() }
+        }
+    }
+
     // ------------------------------------------------------------------ συνεχής συνεδρία (Android 13+)
 
     /**
@@ -317,7 +413,7 @@ class LiveSession(
                                 is SpeechEvent.Partial -> { gotAny = true; onPartial(ev.text) }
                                 is SpeechEvent.Segment -> { gotAny = true; onFinal(ev.text) }
                                 is SpeechEvent.Final -> { gotAny = true; onFinal(ev.text) }
-                                is SpeechEvent.Ready -> _state.update { it.copy(warning = null, continuous = true) }
+                                is SpeechEvent.Ready -> _state.update { it.copy(warning = null, continuous = true, engine = "google-stream") }
                                 is SpeechEvent.Error -> {
                                     if (ev.code == SpeechRecognizer.ERROR_NETWORK || ev.code == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
                                         _state.update { it.copy(warning = ev.code) }
@@ -361,7 +457,7 @@ class LiveSession(
     // ------------------------------------------------------------------ παλιά μέθοδος (επανεκκινήσεις)
 
     private suspend fun runRestartLoop() {
-        _state.update { it.copy(continuous = false) }
+        _state.update { it.copy(continuous = false, engine = "google-restart") }
         var failures = 0
         while (scope.isActive && _state.value.running) {
             val lang = _state.value.speakerLang

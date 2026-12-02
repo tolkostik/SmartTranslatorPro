@@ -104,7 +104,7 @@
     <string name="live_src_device">Phone audio</string>
     <string name="live_src_mic_desc">Listens to the room: lecture, speaker, TV.</string>
     <string name="live_src_device_desc">Translates whatever the phone itself plays (videos, online lectures). You will be asked for “recording” permission. Calls and some apps do not allow audio capture.</string>
-    <string name="live_src_device_needs13">“Phone audio” needs Android 13 or newer.</string>
+    <string name="live_src_device_needs13">For a speaker in this language, “Phone audio” needs Android 13+. With English, German, French, Spanish, Italian, Russian etc. it works from Android 10.</string>
     <string name="live_device_unsupported">This device\'s speech recognition service does not accept phone audio. Please use “Microphone”.</string>
     <string name="live_overlay">Subtitle window</string>
     <string name="live_overlay_desc">Subtitles appear on top of other apps (YouTube, Zoom, browser). Drag it anywhere.</string>
@@ -124,6 +124,15 @@
     <string name="pack_upgrade">Upgrade accuracy</string>
     <string name="ocr_unsure">I\'m not sure the text was read correctly. Choose the text language (top left) and try again, close up and in good light.</string>
     <string name="ocr_unsure_pack">The text was probably not read correctly. If it is in %1$s, download the OCR pack (a few MB) – the app will read it again.</string>
+    <string name="live_src_device_needs10">“Phone audio” needs Android 10 or newer.</string>
+    <string name="live_engine_vosk">Continuous, on-device ✓</string>
+    <string name="live_asr_vosk_ready">Speech recognition (%1$s): on-device, continuous, offline ✓</string>
+    <string name="live_asr_vosk_download">Speech recognition (%1$s): on-device – a ~%2$d MB model downloads once when you tap Start.</string>
+    <string name="live_asr_system">Speech recognition (%1$s): the device\'s speech service (Google).</string>
+    <string name="live_model_downloading">Downloading speech model (%1$s)…</string>
+    <string name="save_document">Save as document</string>
+    <string name="document_saved">The document was saved.</string>
+    <string name="document_not_saved">The document could not be saved.</string>
     <string name="capture">Take photo</string>
     <string name="captured_image">Photo</string>
     <string name="gallery">Gallery</string>

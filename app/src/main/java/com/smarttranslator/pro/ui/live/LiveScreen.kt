@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Mic
@@ -85,7 +86,9 @@ import com.smarttranslator.pro.service.LiveCaptionService
 import com.smarttranslator.pro.ui.components.ErrorCard
 import com.smarttranslator.pro.ui.components.LanguageButton
 import com.smarttranslator.pro.ui.components.hasPermission
+import com.smarttranslator.pro.ui.components.docName
 import com.smarttranslator.pro.ui.components.rememberMicAction
+import com.smarttranslator.pro.ui.components.rememberSaveDocument
 import com.smarttranslator.pro.util.copyText
 import com.smarttranslator.pro.util.errorMessage
 import com.smarttranslator.pro.util.safeStart
@@ -136,6 +139,7 @@ fun LiveScreen(c: AppContainer, onOpenPacks: () -> Unit) {
         }
     }
     val mic = rememberMicAction(snackbar) { begin() }
+    val saveDoc = rememberSaveDocument(snackbar) { live.transcript() }
 
     fun toggleOverlay(on: Boolean) {
         if (!on) { live.setOverlay(false); return }
@@ -184,9 +188,15 @@ fun LiveScreen(c: AppContainer, onOpenPacks: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.live_options), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                if (st.running) {
+                if (st.running && st.engine.isNotEmpty()) {
                     Text(
-                        stringResource(if (st.continuous) R.string.live_mode_continuous else R.string.live_mode_restart),
+                        stringResource(
+                            when (st.engine) {
+                                "vosk" -> R.string.live_engine_vosk
+                                "google-stream" -> R.string.live_mode_continuous
+                                else -> R.string.live_mode_restart
+                            }
+                        ),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -196,22 +206,35 @@ fun LiveScreen(c: AppContainer, onOpenPacks: () -> Unit) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     SegmentedButton(
                         selected = st.source == LiveSource.MIC, onClick = { live.setSource(LiveSource.MIC) },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2), enabled = !st.running,
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
                     ) { Text(stringResource(R.string.live_src_mic), maxLines = 1) }
                     SegmentedButton(
                         selected = st.source == LiveSource.DEVICE_AUDIO, onClick = { live.setSource(LiveSource.DEVICE_AUDIO) },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2), enabled = !st.running && Build.VERSION.SDK_INT >= 33,
+                        shape = SegmentedButtonDefaults.itemShape(1, 2), enabled = Build.VERSION.SDK_INT >= 29,
                     ) { Text(stringResource(R.string.live_src_device), maxLines = 1) }
                 }
                 Text(
                     stringResource(
                         when {
-                            Build.VERSION.SDK_INT < 33 -> R.string.live_src_device_needs13
+                            Build.VERSION.SDK_INT < 29 -> R.string.live_src_device_needs10
+                            st.source == LiveSource.DEVICE_AUDIO && Build.VERSION.SDK_INT < 33 && !live.vosk.supports(st.speakerLang) ->
+                                R.string.live_src_device_needs13
                             st.source == LiveSource.DEVICE_AUDIO -> R.string.live_src_device_desc
                             else -> R.string.live_src_mic_desc
                         }
                     ),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+                val voskOk = live.vosk.supports(st.speakerLang)
+                val voskInstalled by live.vosk.installed.collectAsStateWithLifecycle()
+                Text(
+                    if (voskOk) stringResource(
+                        if (st.speakerLang in voskInstalled) R.string.live_asr_vosk_ready else R.string.live_asr_vosk_download,
+                        Languages.displayName(st.speakerLang), live.vosk.sizeMb(st.speakerLang),
+                    ) else stringResource(R.string.live_asr_system, Languages.displayName(st.speakerLang)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                 )
                 OptionRow(stringResource(R.string.live_overlay), stringResource(R.string.live_overlay_desc), st.overlay, ::toggleOverlay)
@@ -257,6 +280,9 @@ fun LiveScreen(c: AppContainer, onOpenPacks: () -> Unit) {
                 val has = st.segments.isNotEmpty()
                 IconButton(onClick = { ctx.copyText(live.transcript()) }, enabled = has) { Icon(Icons.Filled.ContentCopy, stringResource(R.string.copy)) }
                 IconButton(onClick = { ctx.shareText(live.transcript()) }, enabled = has) { Icon(Icons.Filled.Share, stringResource(R.string.share)) }
+                IconButton(onClick = { saveDoc.launch(docName("live")) }, enabled = has) {
+                    Icon(Icons.Filled.Description, stringResource(R.string.save_document))
+                }
                 IconButton(onClick = {
                     scope.launch {
                         val ok = live.saveToHistory()
@@ -307,6 +333,17 @@ fun LiveScreen(c: AppContainer, onOpenPacks: () -> Unit) {
                 }
             }
 
+            st.modelProgress?.let { p ->
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(
+                        stringResource(R.string.live_model_downloading, Languages.displayName(st.speakerLang)) +
+                            if (p >= 0f) " ${(p * 100).toInt()}%" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (p >= 0f) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
             st.error?.let { e ->
                 if (e is MissingModelsException) {
                     ErrorCard(errorMessage(ctx, e), stringResource(R.string.manage_packs), onOpenPacks, Modifier.padding(horizontal = 12.dp))
